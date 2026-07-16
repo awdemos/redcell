@@ -1,0 +1,1405 @@
+{% extends "_layout.html" %}
+
+{% block title %}Redcells — Threat Tracker{% endblock %}
+
+{% block content %}
+<style>
+  :root {
+    --tt-bg: #0a0a0a;
+    --tt-surface: #111111;
+    --tt-surface-raised: rgba(23, 23, 25, 0.88);
+    --tt-border: rgba(255, 255, 255, 0.08);
+    --tt-text: #f4f4f5;
+    --tt-muted: #a1a1aa;
+    --tt-dim: #52525b;
+    --tt-accent: #ef4444;
+    --tt-accent-soft: rgba(239, 68, 68, 0.12);
+    --tt-warning: #f59e0b;
+    --tt-yellow: #eab308;
+    --tt-info: #60a5fa;
+  }
+
+  .tt-page {
+    position: fixed;
+    inset: 0;
+    background: var(--tt-bg);
+    color: var(--tt-text);
+    overflow: hidden;
+  }
+
+  #tt-canvas {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+  }
+
+  .tt-hud {
+    position: absolute;
+    inset: 0;
+    z-index: 10;
+    pointer-events: none;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .tt-top-bar {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--tt-border);
+    background: rgba(10, 10, 10, 0.7);
+    backdrop-filter: blur(12px);
+  }
+
+  .tt-brand {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+    letter-spacing: -0.02em;
+    color: var(--tt-text);
+  }
+
+  .tt-brand svg {
+    width: 1.5rem;
+    height: 1.5rem;
+    color: var(--tt-accent);
+  }
+
+  .tt-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: 999px;
+    border: 1px solid var(--tt-accent);
+    background: var(--tt-accent-soft);
+    color: var(--tt-accent);
+    padding: 0.25rem 0.625rem;
+    font-size: 0.65rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .tt-badge::before {
+    content: "";
+    width: 0.375rem;
+    height: 0.375rem;
+    border-radius: 999px;
+    background: var(--tt-accent);
+    box-shadow: 0 0 8px var(--tt-accent);
+    animation: tt-pulse 1.6s ease-in-out infinite;
+  }
+
+  @keyframes tt-pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.4; }
+  }
+
+  .tt-controls {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex: 1;
+    justify-content: flex-end;
+  }
+
+  .tt-search-wrap {
+    position: relative;
+    display: none;
+    align-items: center;
+  }
+
+  @media (min-width: 640px) {
+    .tt-search-wrap { display: flex; }
+  }
+
+  .tt-search-icon {
+    position: absolute;
+    left: 0.625rem;
+    width: 0.875rem;
+    height: 0.875rem;
+    color: var(--tt-dim);
+    pointer-events: none;
+  }
+
+  .tt-search-wrap input {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--tt-border);
+    border-radius: 0.5rem;
+    padding: 0.375rem 0.625rem 0.375rem 1.875rem;
+    color: var(--tt-text);
+    font-size: 0.75rem;
+    min-width: 9rem;
+    outline: none;
+    transition: border-color 0.15s ease;
+  }
+
+  .tt-search-wrap input:focus {
+    border-color: var(--tt-accent);
+  }
+
+  .tt-search-wrap input::placeholder {
+    color: var(--tt-dim);
+  }
+
+  .tt-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: 0.5rem;
+    border: 1px solid var(--tt-border);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--tt-text);
+    padding: 0.375rem 0.625rem;
+    font-size: 0.75rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .tt-btn:hover {
+    background: rgba(255, 255, 255, 0.09);
+    border-color: rgba(255, 255, 255, 0.15);
+  }
+
+  .tt-btn.tt-active {
+    background: var(--tt-accent-soft);
+    border-color: var(--tt-accent);
+    color: var(--tt-accent);
+  }
+
+  .tt-btn svg {
+    width: 0.875rem;
+    height: 0.875rem;
+  }
+
+  .tt-fusion {
+    pointer-events: auto;
+    position: fixed;
+    top: 5rem;
+    right: 1rem;
+    width: min(22rem, calc(100vw - 2rem));
+    border-radius: 1rem;
+    border: 1px solid var(--tt-border);
+    background: var(--tt-surface-raised);
+    backdrop-filter: blur(14px);
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    overflow: hidden;
+    z-index: 30;
+  }
+
+  .tt-fusion-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+    border-bottom: 1px solid var(--tt-border);
+    cursor: grab;
+    user-select: none;
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .tt-fusion-header:active { cursor: grabbing; }
+
+  .tt-fusion-title {
+    font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 0.875rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .tt-fusion-title svg {
+    width: 1rem;
+    height: 1rem;
+    color: var(--tt-accent);
+  }
+
+  .tt-fusion-body {
+    padding: 0.75rem 1rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .tt-stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 0.5rem;
+  }
+
+  .tt-stat {
+    border-radius: 0.625rem;
+    border: 1px solid var(--tt-border);
+    background: rgba(255, 255, 255, 0.04);
+    padding: 0.625rem;
+    text-align: center;
+  }
+
+  .tt-stat-value {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 1.125rem;
+    font-weight: 700;
+    color: var(--tt-text);
+  }
+
+  .tt-stat-label {
+    font-size: 0.6rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: var(--tt-muted);
+    margin-top: 0.25rem;
+  }
+
+  .tt-threat-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    max-height: 14rem;
+    overflow: auto;
+  }
+
+  .tt-threat-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.625rem;
+    border-radius: 0.625rem;
+    border: 1px solid var(--tt-border);
+    background: rgba(255, 255, 255, 0.04);
+    padding: 0.625rem 0.75rem;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+  }
+
+  .tt-threat-item:hover {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(255, 255, 255, 0.15);
+  }
+
+  .tt-threat-dot {
+    width: 0.5rem;
+    height: 0.5rem;
+    border-radius: 999px;
+    margin-top: 0.35rem;
+    flex-shrink: 0;
+  }
+
+  .tt-threat-dot.severity-critical { background: var(--tt-accent); box-shadow: 0 0 8px var(--tt-accent); }
+  .tt-threat-dot.severity-high { background: #f97316; }
+  .tt-threat-dot.severity-medium { background: var(--tt-warning); }
+  .tt-threat-dot.severity-low { background: var(--tt-yellow); }
+
+  .tt-threat-meta {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .tt-threat-title {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--tt-text);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tt-threat-sub {
+    font-size: 0.7rem;
+    color: var(--tt-muted);
+    margin-top: 0.125rem;
+  }
+
+  .tt-bottom {
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 0.75rem 1rem;
+    background: linear-gradient(to top, rgba(10, 10, 10, 0.92), transparent);
+  }
+
+  .tt-bottom-bar {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+  }
+
+  .tt-speed-group {
+    display: flex;
+    align-items: center;
+    border: 1px solid var(--tt-border);
+    border-radius: 0.5rem;
+    overflow: hidden;
+  }
+
+  .tt-speed-group .tt-btn {
+    border: 0;
+    border-radius: 0;
+    border-right: 1px solid var(--tt-border);
+  }
+
+  .tt-speed-group .tt-btn:last-child { border-right: 0; }
+
+  .tt-ticker-wrap {
+    width: 100%;
+    overflow: hidden;
+    border-top: 1px solid var(--tt-border);
+    background: rgba(10, 10, 10, 0.8);
+    padding: 0.5rem 0;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+  }
+
+  .tt-ticker-badge {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border-radius: 999px;
+    border: 1px solid var(--tt-info);
+    background: rgba(96, 165, 250, 0.12);
+    color: var(--tt-info);
+    padding: 0.2rem 0.5rem;
+    font-size: 0.6rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    margin-left: 0.75rem;
+  }
+
+  .tt-ticker {
+    flex: 1;
+    overflow: hidden;
+    mask-image: linear-gradient(to right, transparent, black 1rem, black calc(100% - 1rem), transparent);
+    -webkit-mask-image: linear-gradient(to right, transparent, black 1rem, black calc(100% - 1rem), transparent);
+  }
+
+  .tt-ticker-inner {
+    display: inline-flex;
+    gap: 2rem;
+    white-space: nowrap;
+    will-change: transform;
+    animation: tt-ticker-scroll 40s linear infinite;
+  }
+
+  .tt-ticker-wrap:hover .tt-ticker-inner {
+    animation-play-state: paused;
+  }
+
+  @keyframes tt-ticker-scroll {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  .tt-ticker-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.75rem;
+    color: var(--tt-muted);
+  }
+
+  .tt-ticker-item time {
+    color: var(--tt-dim);
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+  }
+
+  .tt-ticker-item strong {
+    color: var(--tt-text);
+    font-weight: 500;
+  }
+
+  .tt-detail-card {
+    pointer-events: auto;
+    position: fixed;
+    bottom: 6.5rem;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(24rem, calc(100vw - 2rem));
+    border-radius: 1rem;
+    border: 1px solid var(--tt-border);
+    background: var(--tt-surface-raised);
+    backdrop-filter: blur(14px);
+    padding: 1rem;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    z-index: 40;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s ease, visibility 0.2s ease;
+  }
+
+  .tt-detail-card.tt-open {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .tt-detail-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 0.75rem;
+  }
+
+  .tt-detail-title {
+    font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+  }
+
+  .tt-detail-close {
+    width: 1.5rem;
+    height: 1.5rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.375rem;
+    border: 1px solid var(--tt-border);
+    background: transparent;
+    color: var(--tt-muted);
+    cursor: pointer;
+  }
+
+  .tt-detail-close:hover {
+    color: var(--tt-text);
+    border-color: rgba(255, 255, 255, 0.15);
+  }
+
+  .tt-detail-body {
+    font-size: 0.8rem;
+    line-height: 1.5;
+    color: var(--tt-muted);
+  }
+
+  .tt-detail-meta {
+    display: flex;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+    font-size: 0.7rem;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    color: var(--tt-dim);
+  }
+
+  .tt-chat {
+    pointer-events: auto;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(24rem, 100vw);
+    border-left: 1px solid var(--tt-border);
+    background: var(--tt-surface-raised);
+    backdrop-filter: blur(14px);
+    z-index: 50;
+    transform: translateX(100%);
+    transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .tt-chat.tt-open {
+    transform: translateX(0);
+  }
+
+  .tt-chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.875rem 1rem;
+    border-bottom: 1px solid var(--tt-border);
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .tt-chat-title {
+    font-family: "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
+    font-weight: 600;
+    font-size: 0.9rem;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+
+  .tt-chat-title svg {
+    width: 1rem;
+    height: 1rem;
+    color: var(--tt-accent);
+  }
+
+  .tt-chat-close {
+    width: 1.75rem;
+    height: 1.75rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 0.5rem;
+    border: 1px solid var(--tt-border);
+    background: transparent;
+    color: var(--tt-muted);
+    cursor: pointer;
+  }
+
+  .tt-chat-close:hover {
+    color: var(--tt-text);
+    border-color: rgba(255, 255, 255, 0.15);
+  }
+
+  .tt-chat-body {
+    flex: 1;
+    overflow: auto;
+    padding: 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .tt-chat-msg {
+    max-width: 90%;
+    border-radius: 0.75rem;
+    padding: 0.625rem 0.875rem;
+    font-size: 0.8rem;
+    line-height: 1.45;
+  }
+
+  .tt-chat-msg.bot {
+    align-self: flex-start;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--tt-border);
+    color: var(--tt-text);
+  }
+
+  .tt-chat-msg.user {
+    align-self: flex-end;
+    background: var(--tt-accent-soft);
+    border: 1px solid var(--tt-accent);
+    color: var(--tt-text);
+  }
+
+  .tt-chat-input {
+    border-top: 1px solid var(--tt-border);
+    padding: 0.75rem 1rem;
+    display: flex;
+    gap: 0.5rem;
+  }
+
+  .tt-chat-input input {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid var(--tt-border);
+    border-radius: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    color: var(--tt-text);
+    font-size: 0.8rem;
+    outline: none;
+  }
+
+  .tt-chat-input input:focus {
+    border-color: var(--tt-accent);
+  }
+
+  .tt-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    z-index: 45;
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 0.2s ease, visibility 0.2s ease;
+  }
+
+  .tt-overlay.tt-open {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .tt-tooltip {
+    position: absolute;
+    z-index: 20;
+    pointer-events: none;
+    background: var(--tt-surface-raised);
+    border: 1px solid var(--tt-border);
+    border-radius: 0.5rem;
+    padding: 0.375rem 0.625rem;
+    font-size: 0.7rem;
+    color: var(--tt-text);
+    backdrop-filter: blur(8px);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .tt-tooltip.tt-visible { opacity: 1; }
+</style>
+
+<div class="tt-page">
+  <canvas id="tt-canvas"></canvas>
+  <div id="tt-tooltip" class="tt-tooltip"></div>
+
+  <div class="tt-hud">
+    <div class="tt-top-bar">
+      <div class="tt-brand">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2.5 L20.5 6 V11.5 C20.5 16.2 16.8 20.2 12 21.5 C7.2 20.2 3.5 16.2 3.5 11.5 V6 L12 2.5 Z" />
+          <path d="M12 8 L16.5 10.5 V15.5 C16.5 17.8 14.6 19.7 12 20.4 C9.4 19.7 7.5 17.8 7.5 15.5 V10.5 L12 8 Z" opacity="0.45" />
+          <circle cx="12" cy="14" r="2.2" fill="currentColor" stroke="none" />
+        </svg>
+        <span>Threat Tracker</span>
+        <span class="tt-badge">Live</span>
+      </div>
+
+      <div class="tt-controls">
+        <div class="tt-search-wrap">
+          <svg class="tt-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="8" />
+            <path d="M21 21l-4.3-4.3" />
+          </svg>
+          <input id="tt-flight-search" type="text" placeholder="Filter callsign…" autocomplete="off" />
+        </div>
+        <button id="tt-flights-toggle" class="tt-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12h20" />
+            <path d="M13 2l-3 10 6 2-2 10" />
+          </svg>
+          Flights
+        </button>
+        <button id="tt-chat-toggle" class="tt-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+          Intel
+        </button>
+      </div>
+    </div>
+
+    <div></div>
+
+    <div class="tt-bottom">
+      <div class="tt-bottom-bar">
+        <button id="tt-pause" class="tt-btn tt-active" type="button">
+          <svg id="tt-pause-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="6" y="4" width="4" height="16" />
+            <rect x="14" y="4" width="4" height="16" />
+          </svg>
+          <span id="tt-pause-label">Pause</span>
+        </button>
+        <div class="tt-speed-group">
+          <button class="tt-btn tt-speed" data-speed="0.2" type="button">Slow</button>
+          <button class="tt-btn tt-speed tt-active" data-speed="0.6" type="button">Normal</button>
+          <button class="tt-btn tt-speed" data-speed="1.5" type="button">Fast</button>
+        </div>
+        <div class="tt-badge" style="margin-left:auto;">Streaming</div>
+      </div>
+
+      <div class="tt-ticker-wrap">
+        <span class="tt-ticker-badge">World Intel</span>
+        <div class="tt-ticker">
+          <div class="tt-ticker-inner" id="tt-ticker-inner">
+            <span class="tt-ticker-item"><time>02:14 UTC</time> <strong>Russian APT</strong> scanning EU energy infrastructure</span>
+            <span class="tt-ticker-item"><time>02:09 UTC</time> <strong>North Korean Lazarus</strong> moves $14M via sanctioned mixer</span>
+            <span class="tt-ticker-item"><time>01:58 UTC</time> <strong>Zero-day</strong> in popular VPN gateway under active exploitation</span>
+            <span class="tt-ticker-item"><time>01:42 UTC</time> <strong>Iranian actor</strong> targets aerospace suppliers with password spraying</span>
+            <span class="tt-ticker-item"><time>01:31 UTC</time> <strong>Supply chain</strong> npm package drops reverse shell in CI runners</span>
+            <span class="tt-ticker-item"><time>01:12 UTC</time> <strong>Ransomware</strong> affiliate negotiates double-extortion leak on dark forum</span>
+            <span class="tt-ticker-item"><time>00:55 UTC</time> <strong>AI model poisoning</strong> detected in fine-tuning dataset on Hugging Face</span>
+            <span class="tt-ticker-item"><time>00:41 UTC</time> <strong>Phishing</strong> campaign spoofs cloud SSO with passkey bypass lure</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tt-fusion" class="tt-fusion" style="top:5rem;right:1rem;">
+    <div id="tt-fusion-header" class="tt-fusion-header">
+      <div class="tt-fusion-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 2L2 7l10 5 10-5-10-5z" />
+          <path d="M2 17l10 5 10-5" />
+          <path d="M2 12l10 5 10-5" />
+        </svg>
+        Threat Fusion
+      </div>
+      <button id="tt-fusion-minimize" class="tt-btn" type="button" style="padding:0.25rem 0.375rem;">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 12h16" />
+        </svg>
+      </button>
+    </div>
+    <div id="tt-fusion-body" class="tt-fusion-body">
+      <div class="tt-stats">
+        <div class="tt-stat">
+          <div class="tt-stat-value" style="color:var(--tt-accent);">47</div>
+          <div class="tt-stat-label">Active</div>
+        </div>
+        <div class="tt-stat">
+          <div class="tt-stat-value" style="color:var(--tt-warning);">12</div>
+          <div class="tt-stat-label">Escalated</div>
+        </div>
+        <div class="tt-stat">
+          <div class="tt-stat-value" style="color:var(--tt-info);">3.2k</div>
+          <div class="tt-stat-label">Signals/hr</div>
+        </div>
+      </div>
+      <div class="tt-threat-list" id="tt-threat-list">
+        <div class="tt-threat-item" data-id="1">
+          <span class="tt-threat-dot severity-critical"></span>
+          <div class="tt-threat-meta">
+            <div class="tt-threat-title">Critical: LLM jailbreak toolkit published</div>
+            <div class="tt-threat-sub">Global · 6 min ago · source: dark-web forum</div>
+          </div>
+        </div>
+        <div class="tt-threat-item" data-id="2">
+          <span class="tt-threat-dot severity-high"></span>
+          <div class="tt-threat-meta">
+            <div class="tt-threat-title">High: Energy sector probes spike</div>
+            <div class="tt-threat-sub">Europe · 12 min ago · source: honeypot net</div>
+          </div>
+        </div>
+        <div class="tt-threat-item" data-id="3">
+          <span class="tt-threat-dot severity-high"></span>
+          <div class="tt-threat-meta">
+            <div class="tt-threat-title">High: Crypto exchange API key theft</div>
+            <div class="tt-threat-sub">Asia-Pacific · 19 min ago · source: incident feed</div>
+          </div>
+        </div>
+        <div class="tt-threat-item" data-id="4">
+          <span class="tt-threat-dot severity-medium"></span>
+          <div class="tt-threat-meta">
+            <div class="tt-threat-title">Medium: MFA fatigue campaign</div>
+            <div class="tt-threat-sub">North America · 31 min ago · source: phishing feed</div>
+          </div>
+        </div>
+        <div class="tt-threat-item" data-id="5">
+          <span class="tt-threat-dot severity-low"></span>
+          <div class="tt-threat-meta">
+            <div class="tt-threat-title">Low: Trademark typosquat surge</div>
+            <div class="tt-threat-sub">Global · 47 min ago · source: domain intel</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tt-detail" class="tt-detail-card">
+    <div class="tt-detail-header">
+      <div class="tt-detail-title" id="tt-detail-title">Threat detail</div>
+      <button id="tt-detail-close" class="tt-detail-close" type="button">×</button>
+    </div>
+    <div class="tt-detail-body" id="tt-detail-body">
+      Select a threat marker to view details.
+    </div>
+    <div class="tt-detail-meta" id="tt-detail-meta"></div>
+  </div>
+
+  <div id="tt-chat" class="tt-chat">
+    <div class="tt-chat-header">
+      <div class="tt-chat-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+        </svg>
+        Intel Chat
+      </div>
+      <button id="tt-chat-close" class="tt-chat-close" type="button">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 6L6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+    <div class="tt-chat-body" id="tt-chat-body">
+      <div class="tt-chat-msg bot">Threat Tracker online. Ask about active threats, flight activity, or intel summaries.</div>
+      <div class="tt-chat-msg bot">Sample: “What is the highest-severity threat right now?”</div>
+    </div>
+    <form class="tt-chat-input" id="tt-chat-form">
+      <input id="tt-chat-input" type="text" placeholder="Type intel query…" autocomplete="off" />
+      <button class="tt-btn tt-active" type="submit">Send</button>
+    </form>
+  </div>
+  <div id="tt-chat-overlay" class="tt-overlay"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  const canvas = document.getElementById('tt-canvas');
+  const tooltip = document.getElementById('tt-tooltip');
+  const threatList = document.getElementById('tt-threat-list');
+  const detailCard = document.getElementById('tt-detail');
+  const detailTitle = document.getElementById('tt-detail-title');
+  const detailBody = document.getElementById('tt-detail-body');
+  const detailMeta = document.getElementById('tt-detail-meta');
+  const detailClose = document.getElementById('tt-detail-close');
+  const pauseBtn = document.getElementById('tt-pause');
+  const pauseLabel = document.getElementById('tt-pause-label');
+  const pauseIcon = document.getElementById('tt-pause-icon');
+  const speedBtns = document.querySelectorAll('.tt-speed');
+  const flightsToggle = document.getElementById('tt-flights-toggle');
+  const flightSearch = document.getElementById('tt-flight-search');
+  const chat = document.getElementById('tt-chat');
+  const chatOverlay = document.getElementById('tt-chat-overlay');
+  const chatToggle = document.getElementById('tt-chat-toggle');
+  const chatClose = document.getElementById('tt-chat-close');
+  const chatBody = document.getElementById('tt-chat-body');
+  const chatForm = document.getElementById('tt-chat-form');
+  const chatInput = document.getElementById('tt-chat-input');
+  const fusionPanel = document.getElementById('tt-fusion');
+  const fusionHeader = document.getElementById('tt-fusion-header');
+  const fusionMinimize = document.getElementById('tt-fusion-minimize');
+  const fusionBody = document.getElementById('tt-fusion-body');
+
+  let isPaused = false;
+  let rotationSpeed = 0.0006;
+  let flightsEnabled = false;
+  let flightFilter = '';
+  let lastFlightFetch = 0;
+  let flightData = [];
+
+  const threats = [
+    { id: 1, title: 'LLM jailbreak toolkit published', body: 'A new open-source repository contains automated adversarial prompts effective against several production chat APIs. Redcells tags this as a prompt-injection precursor with high replication risk.', severity: 'critical', lat: 51.5074, lon: -0.1278, region: 'United Kingdom', source: 'dark-web forum', time: '6 min ago' },
+    { id: 2, title: 'Energy sector probes spike', body: 'Honeypot networks across Central Europe recorded a 4× increase in ICS-reconnaissance traffic originating from a single ASN cluster.', severity: 'high', lat: 52.52, lon: 13.405, region: 'Germany', source: 'honeypot net', time: '12 min ago' },
+    { id: 3, title: 'Crypto exchange API key theft', body: 'Incident responders confirmed API-key leakage via a compromised CI secret. Attackers placed small test orders before larger drifts.', severity: 'high', lat: 35.6762, lon: 139.6503, region: 'Japan', source: 'incident feed', time: '19 min ago' },
+    { id: 4, title: 'MFA fatigue campaign', body: 'A large-scale push-bombing campaign is targeting enterprise cloud identities. Recommended response: number-matching MFA and conditional access.', severity: 'medium', lat: 38.9072, lon: -77.0369, region: 'USA', source: 'phishing feed', time: '31 min ago' },
+    { id: 5, title: 'Trademark typosquat surge', body: 'Security teams report hundreds of newly registered domains mimicking popular SaaS login pages, primarily using IDN homoglyphs.', severity: 'low', lat: 1.3521, lon: 103.8198, region: 'Singapore', source: 'domain intel', time: '47 min ago' },
+    { id: 6, title: 'AI model poisoning detected', body: 'A fine-tuning dataset on a public hub contains backdoor-trigger examples that degrade safety filters for specific adversarial strings.', severity: 'critical', lat: 37.7749, lon: -122.4194, region: 'USA', source: 'model audit', time: '52 min ago' },
+    { id: 7, title: 'Ransomware affiliate leak', body: 'A dark-web forum post advertises network access to a healthcare provider in Southern Europe with claimed domain-admin privileges.', severity: 'high', lat: 41.9028, lon: 12.4964, region: 'Italy', source: 'dark-web forum', time: '1 hr ago' },
+    { id: 8, title: 'VPN zero-day exploitation', body: 'A widely deployed edge appliance is under active exploitation through a newly disclosed command-injection flaw; patches are pending.', severity: 'high', lat: -33.8688, lon: 151.2093, region: 'Australia', source: 'vulnerability feed', time: '1 hr ago' },
+  ];
+
+  const severityColor = {
+    critical: 0xef4444,
+    high: 0xf97316,
+    medium: 0xf59e0b,
+    low: 0xeab308,
+  };
+
+  const severityLabel = {
+    critical: 'Critical',
+    high: 'High',
+    medium: 'Medium',
+    low: 'Low',
+  };
+
+  // -------------------------------------------------------------------------
+  // Three.js scene
+  // -------------------------------------------------------------------------
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+  camera.position.z = 3.2;
+
+  const earthGroup = new THREE.Group();
+  scene.add(earthGroup);
+
+  const textureLoader = new THREE.TextureLoader();
+  textureLoader.crossOrigin = 'anonymous';
+
+  const earthGeometry = new THREE.SphereGeometry(1, 64, 64);
+
+  const earthMaterial = new THREE.MeshPhongMaterial({
+    color: 0x1a3b5d,
+    emissive: 0x051020,
+    emissiveIntensity: 0.15,
+    specular: 0x333333,
+    shininess: 10,
+  });
+
+  const earth = new THREE.Mesh(earthGeometry, earthMaterial);
+  earthGroup.add(earth);
+
+  const fallbackTextureUrl = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="256"><rect fill="#0a2540" width="512" height="256"/><path fill="#143d66" d="M0 80 Q128 40 256 80 T512 80 V180 Q384 220 256 180 T0 180 Z"/></svg>');
+
+  textureLoader.load(
+    'https://unpkg.com/three-globe@2.24.13/example/img/earth-blue-marble.jpg',
+    function (texture) {
+      earthMaterial.map = texture;
+      earthMaterial.color.setHex(0xffffff);
+      earthMaterial.needsUpdate = true;
+    },
+    undefined,
+    function () {
+      textureLoader.load(fallbackTextureUrl, function (texture) {
+        earthMaterial.map = texture;
+        earthMaterial.color.setHex(0xffffff);
+        earthMaterial.needsUpdate = true;
+      });
+    }
+  );
+
+  textureLoader.load(
+    'https://unpkg.com/three-globe@2.24.13/example/img/earth-topology.png',
+    function (texture) {
+      earthMaterial.bumpMap = texture;
+      earthMaterial.bumpScale = 0.015;
+      earthMaterial.needsUpdate = true;
+    },
+    undefined,
+    function () {}
+  );
+
+  // Atmosphere glow
+  const atmosGeometry = new THREE.SphereGeometry(1.08, 64, 64);
+  const atmosMaterial = new THREE.ShaderMaterial({
+    transparent: true,
+    side: THREE.BackSide,
+    uniforms: {},
+    vertexShader: `
+      varying vec3 vNormal;
+      void main() {
+        vNormal = normalize(normalMatrix * normal);
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      varying vec3 vNormal;
+      void main() {
+        float intensity = pow(0.55 - dot(vNormal, vec3(0, 0, 1.0)), 3.0);
+        gl_FragColor = vec4(0.3, 0.6, 1.0, 1.0) * intensity * 0.6;
+      }
+    `,
+  });
+  const atmosphere = new THREE.Mesh(atmosGeometry, atmosMaterial);
+  scene.add(atmosphere);
+
+  // Starfield
+  const starGeometry = new THREE.BufferGeometry();
+  const starCount = 2500;
+  const starPositions = new Float32Array(starCount * 3);
+  const starColors = new Float32Array(starCount * 3);
+  for (let i = 0; i < starCount; i++) {
+    const r = 80 + Math.random() * 60;
+    const theta = Math.random() * Math.PI * 2;
+    const phi = Math.acos(2 * Math.random() - 1);
+    starPositions[i * 3] = r * Math.sin(phi) * Math.cos(theta);
+    starPositions[i * 3 + 1] = r * Math.sin(phi) * Math.sin(theta);
+    starPositions[i * 3 + 2] = r * Math.cos(phi);
+    const tint = 0.7 + Math.random() * 0.3;
+    starColors[i * 3] = tint;
+    starColors[i * 3 + 1] = 0.85 * tint + Math.random() * 0.1;
+    starColors[i * 3 + 2] = tint;
+  }
+  starGeometry.setAttribute('position', new THREE.BufferAttribute(starPositions, 3));
+  starGeometry.setAttribute('color', new THREE.BufferAttribute(starColors, 3));
+  const starMaterial = new THREE.PointsMaterial({ size: 0.18, vertexColors: true, transparent: true, opacity: 0.8 });
+  const stars = new THREE.Points(starGeometry, starMaterial);
+  scene.add(stars);
+
+  textureLoader.load(
+    'https://unpkg.com/three-globe/example/img/night-sky.png',
+    function (texture) {
+      scene.background = texture;
+      stars.visible = false;
+    },
+    undefined,
+    function () {
+      // keep generated stars on failure
+    }
+  );
+
+  // Equatorial grid
+  const gridHelper = new THREE.PolarGridHelper(2.2, 36, 12, 64, 0x3b82f6, 0x3b82f6);
+  gridHelper.rotation.x = Math.PI / 2;
+  gridHelper.material.transparent = true;
+  gridHelper.material.opacity = 0.08;
+  scene.add(gridHelper);
+
+  // Lighting
+  const ambientLight = new THREE.AmbientLight(0xffffff, 0.25);
+  scene.add(ambientLight);
+  const sunLight = new THREE.DirectionalLight(0xffffff, 1.1);
+  sunLight.position.set(5, 3, 5);
+  scene.add(sunLight);
+  const rimLight = new THREE.DirectionalLight(0x60a5fa, 0.35);
+  rimLight.position.set(-5, 0, -5);
+  scene.add(rimLight);
+
+  // Markers
+  const markerGroup = new THREE.Group();
+  earthGroup.add(markerGroup);
+  const markerMeshes = [];
+  const markerLabels = [];
+
+  function latLonToVector3(lat, lon, radius) {
+    const phi = (90 - lat) * (Math.PI / 180);
+    const theta = (lon + 180) * (Math.PI / 180);
+    return new THREE.Vector3(
+      -radius * Math.sin(phi) * Math.cos(theta),
+      radius * Math.cos(phi),
+      radius * Math.sin(phi) * Math.sin(theta)
+    );
+  }
+
+  threats.forEach(function (threat) {
+    const pos = latLonToVector3(threat.lat, threat.lon, 1.025);
+    const color = severityColor[threat.severity];
+
+    const geometry = new THREE.SphereGeometry(0.018, 16, 16);
+    const material = new THREE.MeshBasicMaterial({ color: color });
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.copy(pos);
+    mesh.userData = { threat: threat };
+    markerGroup.add(mesh);
+    markerMeshes.push(mesh);
+
+    const ringGeo = new THREE.RingGeometry(0.03, 0.034, 32);
+    const ringMat = new THREE.MeshBasicMaterial({ color: color, side: THREE.DoubleSide, transparent: true, opacity: 0.5 });
+    const ring = new THREE.Mesh(ringGeo, ringMat);
+    ring.position.copy(pos.clone().multiplyScalar(1.001));
+    ring.lookAt(new THREE.Vector3(0, 0, 0));
+    markerGroup.add(ring);
+    markerMeshes.push(ring);
+  });
+
+  // Flight group
+  const flightGroup = new THREE.Group();
+  earthGroup.add(flightGroup);
+  const flightMeshes = [];
+
+  function makePlaneTexture() {
+    const size = 64;
+    const cvs = document.createElement('canvas');
+    cvs.width = size;
+    cvs.height = size;
+    const ctx = cvs.getContext('2d');
+    ctx.fillStyle = 'rgba(0,0,0,0)';
+    ctx.clearRect(0, 0, size, size);
+    ctx.save();
+    ctx.translate(size / 2, size / 2);
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillStyle = '#f4f4f5';
+    ctx.beginPath();
+    ctx.moveTo(18, 0);
+    ctx.lineTo(-10, 10);
+    ctx.lineTo(-6, 0);
+    ctx.lineTo(-10, -10);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    const texture = new THREE.CanvasTexture(cvs);
+    texture.needsUpdate = true;
+    return texture;
+  }
+
+  const planeTexture = makePlaneTexture();
+  const planeMaterial = new THREE.SpriteMaterial({ map: planeTexture, color: 0xf4f4f5, transparent: true, opacity: 0.85 });
+
+  function updateFlights() {
+    if (!flightsEnabled) {
+      flightGroup.visible = false;
+      return;
+    }
+    flightGroup.visible = true;
+
+    const now = Date.now();
+    if (now - lastFlightFetch < 30000 || flightData.length > 0) {
+      renderFlights();
+      return;
+    }
+    lastFlightFetch = now;
+
+    fetch('https://opensky-network.org/api/states/all?lamin=-60&lamax=70&lomin=-180&lomax=180')
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        flightData = (data.states || []).slice(0, 300);
+        renderFlights();
+      })
+      .catch(function () {
+        flightData = [];
+        renderFlights();
+      });
+  }
+
+  function renderFlights() {
+    // Clear previous
+    while (flightGroup.children.length) {
+      flightGroup.remove(flightGroup.children[0]);
+    }
+    flightMeshes.length = 0;
+
+    const filter = flightFilter.trim().toLowerCase();
+    let count = 0;
+    flightData.forEach(function (state) {
+      const callsign = (state[1] || '').trim();
+      if (filter && !callsign.toLowerCase().includes(filter)) return;
+      const lat = state[6];
+      const lon = state[5];
+      const heading = (state[10] || 0) * (Math.PI / 180);
+      if (lat == null || lon == null) return;
+      const pos = latLonToVector3(lat, lon, 1.035);
+      const sprite = new THREE.Sprite(planeMaterial.clone());
+      sprite.position.copy(pos);
+      sprite.scale.set(0.04, 0.04, 0.04);
+      sprite.material.rotation = heading;
+      sprite.userData = { callsign: callsign, lat: lat, lon: lon };
+      flightGroup.add(sprite);
+      flightMeshes.push(sprite);
+      count++;
+    });
+
+    if (count === 0 && flightData.length === 0) {
+      // Show a handful of demo flights when API fails/no data so UI isn't empty
+      const demo = [
+        { c: 'UAL921', lat: 51.47, lon: -0.46, h: 1.0 },
+        { c: 'JAL42', lat: 35.55, lon: 139.78, h: 2.5 },
+        { c: 'DLH441', lat: 50.04, lon: 8.56, h: 0.8 },
+        { c: 'AFR65', lat: 48.86, lon: 2.35, h: 1.2 },
+        { c: 'QFA9', lat: -33.94, lon: 151.18, h: 3.0 },
+      ];
+      demo.forEach(function (d) {
+        if (filter && !d.c.toLowerCase().includes(filter)) return;
+        const pos = latLonToVector3(d.lat, d.lon, 1.035);
+        const sprite = new THREE.Sprite(planeMaterial.clone());
+        sprite.position.copy(pos);
+        sprite.scale.set(0.04, 0.04, 0.04);
+        sprite.material.rotation = d.h;
+        sprite.userData = { callsign: d.c, lat: d.lat, lon: d.lon };
+        flightGroup.add(sprite);
+        flightMeshes.push(sprite);
+      });
+    }
+  }
+
+  // Raycaster
+  const raycaster = new THREE.Raycaster();
+  const mouse = new THREE.Vector2();
+  let hovered = null;
+
+  function onPointerMove(e) {
+    mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+    mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    if (tooltip) {
+      tooltip.style.left = (e.clientX + 12) + 'px';
+      tooltip.style.top = (e.clientY + 12) + 'px';
+    }
+  }
+
+  function onPointerDown(e) {
+    if (e.target.closest('.tt-hud') || e.target.closest('.tt-fusion') || e.target.closest('.tt-detail-card') || e.target.closest('.tt-chat')) return;
+    raycaster.setFromCamera(mouse, camera);
+    const intersects = raycaster.intersectObjects(markerMeshes, false);
+    if (intersects.length > 0) {
+      const obj = intersects[0].object;
+      const threat = obj.userData && obj.userData.threat;
+      if (threat) openDetail(threat);
+    }
+  }
+
+  window.addEventListener('mousemove', onPointerMove);
+  window.addEventListener('mousedown', onPointerDown);
+  window.addEventListener('touchstart', function (e) {
+    if (e.touches.length > 0) {
+      const t = e.touches[0];
+      mouse.x = (t.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(t.clientY / window.innerHeight) * 2 + 1;
+    }
+  }, { passive: true });
+
+  function openDetail(threat) {
+    detailTitle.textContent = threat.title;
+    detailBody.textContent = threat.body;
+    detailMeta.innerHTML = '<span>' + threat.region + '</span><span>' + severityLabel[threat.severity] + '</span><span>' + threat.time + '</span><span>source: ' + threat.source + '</span>';
+    detailCard.classList.add('tt-open');
+  }
+
+  detailClose.addEventListener('click', function () {
+    detailCard.classList.remove('tt-open');
+  });
+
+  function setupThreatList() {
+    threatList.querySelectorAll('.tt-threat-item').forEach(function (item) {
+      item.addEventListener('click', function () {
+        const id = parseInt(item.dataset.id, 10);
+        const threat = threats.find(function (t) { return t.id === id; });
+        if (threat) openDetail(threat);
+      });
+    });
+  }
+  setupThreatList();
+
+  // Pause / speed
+  pauseBtn.addEventListener('click', function () {
+    isPaused = !isPaused;
+    if (isPaused) {
+      pauseBtn.classList.remove('tt-active');
+      pauseLabel.textContent = 'Resume';
+      pauseIcon.innerHTML = '<polygon points="5 3 19 12 5 21" fill="currentColor" />';
+    } else {
+      pauseBtn.classList.add('tt-active');
+      pauseLabel.textContent = 'Pause';
+      pauseIcon.innerHTML = '<rect x="6" y="4" width="4" height="16" /><rect x="14" y="4" width="4" height="16" />';
+    }
+  });
+
+  speedBtns.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      speedBtns.forEach(function (b) { b.classList.remove('tt-active'); });
+      btn.classList.add('tt-active');
+      rotationSpeed = parseFloat(btn.dataset.speed) * 0.001;
+    });
+  });
+
+  // Flights
+  flightsToggle.addEventListener('click', function () {
+    flightsEnabled = !flightsEnabled;
+    flightsToggle.classList.toggle('tt-active', flightsEnabled);
+    updateFlights();
+  });
+
+  flightSearch.addEventListener('input', function () {
+    flightFilter = flightSearch.value;
+    if (flightsEnabled) renderFlights();
+  });
+
+  // Chat toggle
+  function openChat() {
+    chat.classList.add('tt-open');
+    chatOverlay.classList.add('tt-open');
+  }
+  function closeChat() {
+    chat.classList.remove('tt-open');
+    chatOverlay.classList.remove('tt-open');
+  }
+  chatToggle.addEventListener('click', function () {
+    if (chat.classList.contains('tt-open')) closeChat(); else openChat();
+  });
+  chatClose.addEventListener('click', closeChat);
+  chatOverlay.addEventListener('click', closeChat);
+
+  chatForm.addEventListener('submit', function (e) {
+    e.preventDefault();
+    const text = chatInput.value.trim();
+    if (!text) return;
+    const userMsg = document.createElement('div');
+    userMsg.className = 'tt-chat-msg user';
+    userMsg.textContent = text;
+    chatBody.appendChild(userMsg);
+    chatInput.value = '';
+    chatBody.scrollTop = chatBody.scrollHeight;
+
+    setTimeout(function () {
+      const botMsg = document.createElement('div');
+      botMsg.className = 'tt-chat-msg bot';
+      const lower = text.toLowerCase();
+      if (lower.includes('highest') || lower.includes('critical')) {
+        botMsg.textContent = 'Highest active severity is Critical: a jailbreak toolkit was published and an AI model-poisoning dataset was detected on a public hub.';
+      } else if (lower.includes('flight')) {
+        botMsg.textContent = 'Toggle Flights in the top bar to fetch live OpenSky positions. Use the callsign filter to narrow results.';
+      } else if (lower.includes('summary') || lower.includes('overview')) {
+        botMsg.textContent = 'Current fusion board: 47 active threats, 12 escalated, 3.2k signals/hr. Distribution: 2 critical, 4 high, 1 medium, 1 low.';
+      } else {
+        botMsg.textContent = 'Acknowledged. Routing to duty analyst. This is a demo chat; wire to your intel backend to enable real responses.';
+      }
+      chatBody.appendChild(botMsg);
+      chatBody.scrollTop = chatBody.scrollHeight;
+    }, 600);
+  });
+
+  // Draggable fusion panel
+  let isDragging = false;
+  let dragOffsetX = 0;
+  let dragOffsetY = 0;
+  fusionHeader.addEventListener('mousedown', function (e) {
+    if (e.target.closest('#tt-fusion-minimize')) return;
+    isDragging = true;
+    const rect = fusionPanel.getBoundingClientRect();
+    dragOffsetX = e.clientX - rect.left;
+    dragOffsetY = e.clientY - rect.top;
+    fusionPanel.style.transition = 'none';
+  });
+  window.addEventListener('mousemove', function (e) {
+    if (!isDragging) return;
+    let x = e.clientX - dragOffsetX;
+    let y = e.clientY - dragOffsetY;
+    const maxX = window.innerWidth - fusionPanel.offsetWidth;
+    const maxY = window.innerHeight - fusionPanel.offsetHeight;
+    x = Math.max(0, Math.min(x, maxX));
+    y = Math.max(0, Math.min(y, maxY));
+    fusionPanel.style.left = x + 'px';
+    fusionPanel.style.top = y + 'px';
+    fusionPanel.style.right = 'auto';
+    fusionPanel.style.bottom = 'auto';
+  });
+  window.addEventListener('mouseup', function () {
+    if (isDragging) {
+      isDragging = false;
+      fusionPanel.style.transition = '';
+    }
+  });
+
+  fusionMinimize.addEventListener('click', function () {
+    const collapsed = fusionBody.style.display === 'none';
+    fusionBody.style.display = collapsed ? 'flex' : 'none';
+  });
+
+  // Ticker duplicate for seamless loop
+  const tickerInner = document.getElementById('tt-ticker-inner');
+  if (tickerInner && tickerInner.children.length > 0) {
+    const clone = tickerInner.cloneNode(true);
+    tickerInner.appendChild(clone);
+  }
+
+  // Resize
+  window.addEventListener('resize', function () {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight);
+  });
+
+  // Animation loop
+  let lastTime = performance.now();
+  function animate(time) {
+    requestAnimationFrame(animate);
+    const dt = Math.min((time - lastTime) / 1000, 0.05);
+    lastTime = time;
+
+    if (!isPaused) {
+      earthGroup.rotation.y += rotationSpeed;
+      gridHelper.rotation.z += rotationSpeed * 0.15;
+      stars.rotation.y -= rotationSpeed * 0.05;
+    }
+
+    // Pulse marker rings
+    markerGroup.children.forEach(function (child) {
+      if (child.geometry && child.geometry.type === 'RingGeometry') {
+        const scale = 1 + Math.sin(time * 0.003 + child.id) * 0.15;
+        child.scale.set(scale, scale, scale);
+      }
+    });
+
+    // Hover tooltip
+    raycaster.setFromCamera(mouse, camera);
+    const intersects = raycaster.intersectObjects(markerMeshes, false);
+    if (intersects.length > 0 && intersects[0].object.userData && intersects[0].object.userData.threat) {
+      const t = intersects[0].object.userData.threat;
+      tooltip.textContent = t.title;
+      tooltip.classList.add('tt-visible');
+      hovered = t;
+    } else {
+      tooltip.classList.remove('tt-visible');
+      hovered = null;
+    }
+
+    // Refresh flights periodically
+    if (flightsEnabled && time % 30000 < 20) {
+      updateFlights();
+    }
+
+    renderer.render(scene, camera);
+  }
+  requestAnimationFrame(animate);
+})();
+</script>
+{% endblock %}

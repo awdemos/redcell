@@ -1,0 +1,158 @@
+{
+  "generated_at": "2026-07-16T00:15:00Z",
+  "count": 20,
+  "submissions": [
+    {
+      "name": "CurlShip",
+      "url": "https://curlship.com/",
+      "type": "startup_directory",
+      "status": "submitted",
+      "submitted_at": "2026-07-16T00:00:00Z",
+      "notes": "Listed as id 2128."
+    },
+    {
+      "name": "Infrabase.ai",
+      "url": "https://infrabase.ai/submit",
+      "type": "startup_directory",
+      "status": "submitted",
+      "submitted_at": "2026-07-16T00:00:00Z",
+      "notes": "Submission succeeded (success page reached)."
+    },
+    {
+      "name": "NeuronFeed",
+      "url": "https://neuronfeed.com/submit",
+      "type": "startup_directory",
+      "status": "submitted",
+      "submitted_at": "2026-07-16T00:00:00Z",
+      "notes": "Submitted via visible email + website fields."
+    },
+    {
+      "name": "RAGHub",
+      "url": "https://github.com/Andrew-Jang/RAGHub",
+      "type": "awesome_list",
+      "status": "not_submitted",
+      "submitted_at": null,
+      "notes": "PR-based; possible fit under RAG evaluation/security."
+    },
+    {
+      "name": "Awesome LLM Security",
+      "url": "https://github.com/corca-ai/awesome-llm-security/pull/265",
+      "type": "awesome_list",
+      "status": "submitted",
+      "submitted_at": "2026-07-16T00:00:00Z",
+      "notes": "PR opened to add Redcells to Tools section."
+    },
+    {
+      "name": "Benchlist.ai",
+      "url": "https://benchlist.ai/submit",
+      "type": "benchmark_directory",
+      "status": "not_submitted",
+      "submitted_at": null,
+      "notes": "Requires CLI benchmark run + signed run.json; engineering effort needed."
+    },
+    {
+      "name": "MLOps Community",
+      "url": "https://mlops.community/",
+      "type": "community",
+      "status": "not_submitted",
+      "submitted_at": null,
+      "notes": "Slack; value-first participation required."
+    },
+    {
+      "name": "DataTalks.Club",
+      "url": "https://datatalks.club/slack.html",
+      "type": "community",
+      "status": "not_submitted",
+      "submitted_at": null,
+      "notes": "#shameless-promotion weekly template; max 2 posts/week."
+    },
+    {
+      "name": "CybersecTools",
+      "url": "https://cybersectools.com/submit",
+      "type": "directory",
+      "status": "not_submitted",
+      "submitted_at": null,
+      "notes": "Cybersecurity-only directory; 69k+ security pros/month; AI security category; free tier with do-follow backlink."
+    },
+    {
+      "name": "AI Security & Safety Directory",
+      "url": "https://aisecurityandsafety.org/en/",
+      "type": "directory",
+      "status": "not_submitted",
+      "submitted_at": null,
+      "notes": "Topical authority directory for AI safety/security orgs and tools; suggest a resource via footer/email."
+    },
+    {
+      "name": "AISecKit",
+      "url": "https://aiseckit.com/",
+      "type": "directory",
+      "status": "not_submitted",
+      "submitted_at": null,
+      "notes": "1700+ AI security/cybersecurity resources; free submission in 72h; category Red Team Operations; requires backlink."
+    },
+    {
+      "name": "AI Posture Check Vendor Directory",
+      "url": "https://aiposturecheck.com/ai-security-vendors/",
+      "type": "directory",
+      "status": "not_submitted",
+      "submitted_at": null,
+      "notes": "Has AI Red Teaming and Adversarial Testing category; free vendor submission/claim."
+    },
+    {
+      "name": "CSA Startup Showcase: Agentic AI",
+      "url": "https://cloudsecurityalliance.org/submit-csa-startup-solutions-agentic-ai",
+      "type": "showcase",
+      "status": "not_submitted",
+      "submitted_at": null,
+      "notes": "Reaches 200k practitioners, 500+ CXOs, 120+ enterprises; free showcase + badge; agentic security focus."
+    },
+    {
+      "name": "redteams.ai Wiki / Tool Spotlight",
+      "url": "https://redteams.ai/contribute",
+      "type": "awesome_list",
+      "status": "not_submitted",
+      "submitted_at": null,
+      "notes": "AI red teaming knowledge base; Community Tool Spotlight Series; PR or email submission."
+    },
+    {
+      "name": "AI Village Discord + DEF CON Poster Track",
+      "url": "https://aivillage.org/",
+      "type": "community",
+      "status": "not_submitted",
+      "submitted_at": null,
+      "notes": "Premier AI security community; DEF CON 34 poster track themed Adversarial Attacks Against Agents."
+    },
+    {
+      "name": "OWASP GenAI Agentic Security Initiative",
+      "url": "https://genai.owasp.org/initiatives/agentic-security-initiative/",
+      "type": "community",
+      "status": "not_submitted",
+      "submitted_at": null,
+      "notes": "Active working group on agentic AI security; participate/contribute rather than direct promo."
+    },
+    {
+      "name": "awesome-ai-security-tools",
+      "url": "https://github.com/scadastrangelove/awesome-ai-security-tools",
+      "type": "awesome_list",
+      "status": "not_submitted",
+      "submitted_at": null,
+      "notes": "Curated list of public-source/commercial AI security tools with LLM red-teaming section; PRs welcome."
+    },
+    {
+      "name": "Awesome Agent Skills Security",
+      "url": "https://github.com/LLMSecurity/awesome-agent-skills-security",
+      "type": "awesome_list",
+      "status": "not_submitted",
+      "submitted_at": null,
+      "notes": "Focuses on agent tool/skill/MCP security; fits if framed for agentic red teaming; PRs welcome."
+    },
+    {
+      "name": "GenAI Folks Tools Directory",
+      "url": "https://tools.genaifolks.com/submit/",
+      "type": "directory",
+      "status": "not_submitted",
+      "submitted_at": null,
+      "notes": "Curated AI tools for builders; category Guardrails, Safety & Ethics -> Red Teaming & Safety Evaluation."
+    }
+  ]
+}

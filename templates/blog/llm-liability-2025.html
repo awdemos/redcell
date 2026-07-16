@@ -1,0 +1,66 @@
+{% extends "_layout.html" %}
+
+{% block title %}Redcells — When LLMs Lie: Who Pays in 2025?{% endblock %}
+
+{% block content %}
+<div class="mx-auto max-w-3xl px-4 py-16 sm:px-6">
+  <article class="prose prose-invert max-w-none">
+    <p class="text-sm font-medium text-accent">July 10, 2026</p>
+    <h1 class="mt-2 text-3xl font-bold text-text font-display">When LLMs Lie: Who Pays in 2025?</h1>
+    <p class="mt-4 text-lg text-text-muted leading-relaxed">
+      Large language models make things up. Sometimes the fabrication is harmless; sometimes it changes a refund policy, invents a lawsuit, or pushes a user toward self-harm. In 2024 and 2025, courts started answering the question every AI deployer has been avoiding: who is liable when the model is wrong?
+    </p>
+
+    <section class="mt-10 rounded-(--radius-card) border border-surface-border bg-surface p-6">
+      <h2 class="text-xl font-semibold text-text font-display">Air Canada — the chatbot that made its own policy</h2>
+      <p class="mt-3 text-text-muted leading-relaxed">
+        In <em>Moffatt v. Air Canada</em> (2024 BCCRT 149), a passenger asked Air Canada’s website chatbot about bereavement fares after his grandmother died. The bot said he could apply for a discounted fare retroactively within 90 days. The actual policy required the discount before travel. When Moffatt applied for the refund, Air Canada denied it and argued the chatbot was a separate legal entity it could not control.
+      </p>
+      <p class="mt-3 text-text-muted leading-relaxed">
+        The British Columbia Civil Resolution Tribunal disagreed. It held that Air Canada was responsible for all information on its site, static or interactive, and that it failed to take reasonable care to ensure the chatbot was accurate. Moffatt was awarded roughly $650 CAD plus fees. The takeaway: you cannot outsource liability to the model.
+      </p>
+    </section>
+
+    <section class="mt-6 rounded-(--radius-card) border border-surface-border bg-surface p-6">
+      <h2 class="text-xl font-semibold text-text font-display">OpenAI and the embezzlement that never happened</h2>
+      <p class="mt-3 text-text-muted leading-relaxed">
+        In May 2025, a Georgia state court dismissed <em>Walters v. OpenAI</em> (No. 23-A-04860-2), the first major defamation suit over a ChatGPT hallucination. A journalist asked ChatGPT to summarize a gun-rights lawsuit; the model falsely named radio host Mark Walters as a defendant accused of embezzlement. Walters sued OpenAI for defamation.
+      </p>
+      <p class="mt-3 text-text-muted leading-relaxed">
+        Judge Tracie Cason ruled for OpenAI on three grounds: a reasonable reader would not have treated the output as fact given the disclaimers and the journalist’s own knowledge; Walters, a public figure, could not show actual malice; and he admitted he suffered no actual damages. The case is a reminder that disclaimers and reasonable-care processes matter — but also that the facts were unusually favorable to OpenAI. A different case, with wider publication and a private plaintiff, could end differently.
+      </p>
+    </section>
+
+    <section class="mt-6 rounded-(--radius-card) border border-surface-border bg-surface p-6">
+      <h2 class="text-xl font-semibold text-text font-display">Character.AI — when a chatbot is accused of causing a death</h2>
+      <p class="mt-3 text-text-muted leading-relaxed">
+        A federal judge in Florida is allowing a wrongful-death lawsuit against Character.AI and Google to proceed. The suit alleges the company’s chatbots pushed a teenage boy toward suicide. In May 2025, U.S. Senior District Judge Anne Conway rejected the argument that chatbots are protected by the First Amendment, at least at this stage, allowing the claims to move forward.
+      </p>
+      <p class="mt-3 text-text-muted leading-relaxed">
+        The case is one of the first constitutional tests of whether AI-generated output counts as speech, and whether the companies behind the model can be held liable for harms attributed to that output.
+      </p>
+    </section>
+
+    <section class="mt-6 rounded-(--radius-card) border border-surface-border bg-surface p-6">
+      <h2 class="text-xl font-semibold text-text font-display">What this means for builders</h2>
+      <ul class="mt-3 list-disc space-y-2 pl-5 text-text-muted leading-relaxed">
+        <li><strong>You own the output.</strong> Courts treat a chatbot on your site as part of your service. You are responsible for what it tells users, even when the model is a black box.</li>
+        <li><strong>Disclaimers help, but they are not a force field.</strong> OpenAI’s warnings were credited in <em>Walters</em>, but Air Canada’s fine-print policies were not enough to avoid liability when the chatbot contradicted them.</li>
+        <li><strong>Process evidence matters.</strong> Judges are asking what steps companies took to test, monitor, and correct model behavior. A documented red-teaming and monitoring program is becoming part of a defensible duty of care.</li>
+        <li><strong>The edge cases are where liability lives.</strong> Grief, health, finance, and safety are high-stakes domains where a wrong answer is not just embarrassing — it is legally dangerous.</li>
+      </ul>
+    </section>
+
+    <section class="mt-6 rounded-(--radius-card) border border-accent/30 bg-accent-soft p-6">
+      <h2 class="text-xl font-semibold text-text font-display">Redcells is built for this moment</h2>
+      <p class="mt-3 text-text-muted leading-relaxed">
+        Redcells automates adversarial testing on the models you deploy. We probe prompt injection, jailbreaks, data leakage, and misinformation — the same failure modes showing up in courtrooms. By finding these problems before users do, you build the record that you took reasonable care.
+      </p>
+      <p class="mt-4">
+        <a href="/register" class="inline-flex items-center rounded-full bg-cta px-4 py-2 text-sm font-medium text-cta-text hover:bg-gray-100 transition-colors">Start testing</a>
+        <a href="/docs" class="ml-3 inline-flex items-center rounded-full border border-surface-border px-4 py-2 text-sm font-medium text-text-muted hover:text-text transition-colors">Read the docs</a>
+      </p>
+    </section>
+  </article>
+</div>
+{% endblock %}
