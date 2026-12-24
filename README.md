@@ -1,73 +1,91 @@
-# Redcells
+# Redcell
 
-Public-beta platform for automated adversarial testing of language models. Built with Rust/Axum, deployed on Fly.io.
+Redcell is a public-beta web service for automated adversarial testing of the language models you own or control. It uses an attack model to generate candidate prompts, a target model to answer them, and a judge model to score the results, then stores the whole run in a database. It is written in Rust with Axum and ships with deployment files for Docker and Fly.io.
+
+## What it does
+
+- Runs an iterative red-team pipeline: generate candidate attacks against a target model, then refine them based on judge scores.
+- Exposes an HTTP API for submitting jobs and reading results, plus a small web dashboard.
+- Stores jobs in the database and hands them to a background worker, so requests do not block on model calls.
+- Supports OpenAI-compatible providers for the attack, target, and judge models.
+- Lets each user store their own target model credentials, encrypted at rest, with a global fallback credential.
 
 ## Features
 
 - Async HTTP API built with Axum
-- OIDC dashboard sign-in (Pocket ID) and API key authentication
-- Redis-backed rate limiting (with in-memory fallback)
-- SQLite persistence via sqlx (PostgreSQL support is planned; current production deploys use SQLite)
-- OpenAI-compatible LLM providers for attack, target, and judge models
-- Iterative Attack→Refine red-team pipeline
-- Per-user encrypted target-model credentials with global fallback
-- Durable database-backed job queue with separate worker mode
-- Async job processing with graceful shutdown and stale-job reaper
+- Dashboard sign-in via OpenID Connect (OIDC) using Pocket ID, plus API key authentication for the API
+- Redis-backed rate limiting, with an in-memory fallback when Redis is not configured
+- SQLite persistence via sqlx
+- Per-user encrypted target model credentials with a global fallback
+- Database-backed job queue with a separate worker mode
+- Async job processing with graceful shutdown and a stale-job reaper
 - Per-API-key rate limiting
-- Security headers, request timeouts, body size limits
+- Security headers, request timeouts, and body size limits
 - Request ID tracing
-- Stripe billing integration with usage tracking scaffolding
+- Stripe billing integration; usage tracking records request counts, but cost figures are placeholders
+
+## Prerequisites
+
+- A Rust toolchain 1.88 or newer (the crate declares `rust-version = "1.88"` and edition 2024)
+- A filled-in `.env` file. At minimum you need `REDTEAM__LLM__API_KEY` for the attack and judge provider.
+- Redis is optional. Without it, rate limiting is kept in memory and only works correctly for a single replica.
 
 ## Quick Start
 
 ```bash
 cp .env.example .env
-# Edit .env with your secrets
+# Edit .env with your secrets, at minimum REDTEAM__LLM__API_KEY
 cargo run
 ```
 
+The server listens on the host and port from `REDTEAM__SERVER__HOST` and `REDTEAM__SERVER__PORT`.
+
 ## Configuration
 
-All configuration is loaded from environment variables with prefix `REDTEAM__` (double underscore for nesting).
+Configuration is loaded from environment variables with the prefix `REDTEAM__` (double underscore for nesting).
 
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `REDTEAM__ENV` | No | `development` (default) or `production`. In production internal error details are hidden. |
 | `REDTEAM__MODE` | No | `all` (default, dev), `server`, or `worker`. |
-| `REDTEAM__LLM__API_KEY` | Yes | API key for attack/judge provider. |
+| `REDTEAM__LLM__API_KEY` | Yes | API key for the attack/judge provider. |
 | `REDTEAM__LLM__BASE_URL` | No | OpenAI-compatible base URL (default `https://api.openai.com/v1`). |
-| `REDTEAM__LLM__ATTACK_MODEL` | No | Model for attack/refine prompts (default `gpt-4o-mini`). |
+| `REDTEAM__LLM__ATTACK_MODEL` | No | Model for attack and refine prompts (default `gpt-4o-mini`). |
 | `REDTEAM__LLM__JUDGE_MODEL` | No | Model for scoring responses (default `gpt-4o-mini`). |
 | `REDTEAM__LLM__TARGET_BASE_URL` | No | Default target model base URL when no per-user credential is supplied. |
 | `REDTEAM__LLM__TARGET_API_KEY` | No | Default target model API key when no per-user credential is supplied. |
-| `REDTEAM__DATABASE__URL` | No | `sqlite://redcell.db` (default). Postgres support is planned. |
+| `REDTEAM__DATABASE__URL` | No | `sqlite://redcell.db` (default). |
 | `REDTEAM__DATABASE__MAX_CONNECTIONS` | No | Default 10. |
 | `REDTEAM__SERVER__HOST`/`PORT` | No | Bind address. |
 | `REDTEAM__REQUEST__TIMEOUT_SECONDS` | No | Default 30. |
 | `REDTEAM__REQUEST__MAX_BODY_SIZE_BYTES` | No | Default 1 MB. |
-| `REDTEAM__CORS__ALLOWED_ORIGINS` | No | Comma-separated origins; empty = allow all (dev only). |
+| `REDTEAM__CORS__ALLOWED_ORIGINS` | No | Comma-separated origins; empty means allow all (development only). |
 | `REDTEAM__REDIS__URL` | No | Redis URL for shared rate limiting; omit for in-memory. |
 | `REDTEAM__REDIS__POOL_SIZE` | No | Default 10. |
 | `REDTEAM__WORKER__POLL_INTERVAL_SECONDS` | No | Default 5. |
 | `REDTEAM__WORKER__MAX_CONCURRENT_JOBS` | No | Default 4. |
-| `REDTEAM__STRIPE__SECRET_KEY` | Prod | Stripe secret key (required in production). |
-| `REDTEAM__STRIPE__PUBLISHABLE_KEY` | Prod | Stripe publishable key (required in production). |
-| `REDTEAM__STRIPE__WEBHOOK_SECRET` | Prod | Stripe webhook endpoint secret (required in production). |
-| `REDTEAM__STRIPE__PRICE_ID` | Prod | Stripe subscription price ID (required in production). |
-| `REDTEAM__CREDENTIALS__MASTER_KEY` | Prod | 64-character hex encryption key for target credentials (required in production). |
+| `REDTEAM__STRIPE__SECRET_KEY` | Production | Stripe secret key. |
+| `REDTEAM__STRIPE__PUBLISHABLE_KEY` | Production | Stripe publishable key. |
+| `REDTEAM__STRIPE__WEBHOOK_SECRET` | Production | Stripe webhook endpoint secret. |
+| `REDTEAM__STRIPE__PRICE_ID` | Production | Stripe subscription price ID. |
+| `REDTEAM__CREDENTIALS__MASTER_KEY` | Production | 64-character hex encryption key for target credentials. |
 
 ## Modes
 
-- `REDTEAM__MODE=server` — HTTP API only.
-- `REDTEAM__MODE=worker` — background job processor only.
-- `REDTEAM__MODE=all` — both server and worker in one process (local dev).
+- `REDTEAM__MODE=server`: HTTP API only.
+- `REDTEAM__MODE=worker`: background job processor only.
+- `REDTEAM__MODE=all`: both server and worker in one process, for local development.
+
+## Signing in and creating an API key
+
+The dashboard uses OpenID Connect against a Pocket ID identity provider. For local setup, see `pocket-id/README.md` and `docs/authentication.md`. Once signed in, create an API key from the dashboard; API requests then authenticate with that key.
 
 ## API Overview
 
-API endpoints are mounted under `/api`. The web UI remains at the root path.
+API endpoints are mounted under `/api`. The web UI stays at the root path.
 
 ```bash
-# Health / readiness (web)
+# Health and readiness (web)
 curl http://localhost:3000/health
 curl http://localhost:3000/ready
 
@@ -89,16 +107,18 @@ curl -X POST http://localhost:3000/api/target-credentials \
   -H 'content-type: application/json' \
   -d '{"provider":"openai","api_key":"sk-...","base_url":"https://api.openai.com/v1","model_id":"gpt-4o-mini"}'
 
-# Get job results
-curl http://localhost:3000/api/jobs/<job-id> \
+# Get job results. Replace JOB_ID with the id returned by POST /api/jobs.
+curl "http://localhost:3000/api/jobs/JOB_ID" \
   -H 'authorization: Bearer rt_<id>_<secret>'
 ```
 
 ## Rate Limits
 
-- Public routes (`/health`, `/ready`, web `/login`): 30 requests/minute per IP.
-- Authenticated API routes: 60/minute per API key.
-- Job creation (`POST /api/jobs`): 10/minute per API key.
+- Public routes (`/health`, `/ready`, web `/login`): 30 requests per minute per IP.
+- Authenticated API routes: 60 per minute per API key.
+- Job creation (`POST /api/jobs`): 10 per minute per API key.
+
+These limits are defined in `src/rate_limit.rs`.
 
 ## Docker
 
@@ -124,46 +144,28 @@ cargo test
 ## Production Notes
 
 - Set `REDTEAM__ENV=production` to hide internal error details.
-- Set `REDTEAM__CORS__ALLOWED_ORIGINS` to your frontend domain(s).
-- SQLite is used by default. PostgreSQL support is planned; until then, keep `REDTEAM__DATABASE__URL` as a SQLite file URL and use a persistent Fly volume for the database.
+- Set `REDTEAM__CORS__ALLOWED_ORIGINS` to your frontend domain or domains.
+- The application connects to SQLite by default. Keep `REDTEAM__DATABASE__URL` pointed at a SQLite file on a persistent volume.
 - Run behind a reverse proxy that terminates TLS.
-- Rate limiting uses Redis when `REDTEAM__REDIS__URL` is set; otherwise it falls back to in-memory (single-replica only).
-- Run workers separately with `REDTEAM__MODE=worker`; for horizontal scaling, use Redis-backed rate limiting and a shared SQLite or (future) Postgres database.
+- Rate limiting uses Redis when `REDTEAM__REDIS__URL` is set; otherwise it falls back to in-memory counters, which are only correct for a single replica.
+- Run workers separately with `REDTEAM__MODE=worker`. SQLite supports a single worker replica writing to the database.
 
-## Deploy to Fly.io + Cloudflare
+## Deploy to Fly.io and Cloudflare
 
-### 1. Install Flyctl and create the app
+The full walkthrough, including DNS routing and runbooks, is in `DEPLOYMENT.md` and `docs/runbooks/initial-setup.md`. The short version, run from the repository root:
 
 ```bash
-cd redcell
-flyctl auth login
-flyctl apps create --name redcell
+fly auth login
+fly apps create --name redcell
+fly volumes create redcell_data --app redcell --size 1 --region ord
 ```
 
-### 2. Create a persistent volume for SQLite
+The volume mounts `/app/data`, so the SQLite database at `/app/data/redcell.db` survives deploys.
+
+Set the secrets. Note the double quotes around the generated master key so the shell actually runs the command:
 
 ```bash
-flyctl volumes create redcell_data --app redcell --size 1 --region ord
-```
-
-This mounts `/app/data` so the SQLite database at `/app/data/redcell.db` survives deploys.
-
-### 3. Create a Redis instance (Upstash)
-
-```bash
-flyctl redis create --name redcell-redis
-```
-
-Set the Redis URL:
-
-```bash
-flyctl secrets set -a redcell REDTEAM__REDIS__URL='redis://...'
-```
-
-### 4. Set required secrets
-
-```bash
-flyctl secrets set -a redcell \
+fly secrets set -a redcell \
   REDTEAM__LLM__API_KEY='your-openai-key' \
   REDTEAM__LLM__BASE_URL='https://api.openai.com/v1' \
   REDTEAM__LLM__ATTACK_MODEL='gpt-4o-mini' \
@@ -172,39 +174,48 @@ flyctl secrets set -a redcell \
   REDTEAM__STRIPE__PUBLISHABLE_KEY='pk_test_...' \
   REDTEAM__STRIPE__WEBHOOK_SECRET='whsec_...' \
   REDTEAM__STRIPE__PRICE_ID='price_...' \
-  REDTEAM__CREDENTIALS__MASTER_KEY='$(openssl rand -hex 32)'
+  REDTEAM__CREDENTIALS__MASTER_KEY="$(openssl rand -hex 32)"
 ```
 
-### 5. Deploy
+Redis is optional. If you use one, set `REDTEAM__REDIS__URL` with the connection string from your provider; provisioning depends on which integrations your account has available.
 
 ```bash
-flyctl deploy -a redcell --remote-only
+fly secrets set -a redcell REDTEAM__REDIS__URL='redis://...'
+```
+
+Deploy:
+
+```bash
+fly deploy -a redcell --remote-only
 ```
 
 Or push to `main` with `FLY_API_TOKEN` set as a GitHub secret to use the included `.github/workflows/deploy.yml`.
 
-### 6. Point Cloudflare DNS at Fly.io for `redcells.net`
+To point a domain such as `redcells.net` at the app, get the Fly IPv4 address with `fly ips list -a redcell`, then add an A record for `@` and a CNAME for `www` pointing at `redcell.fly.dev` in your DNS provider. With a proxying DNS provider in front, set:
 
-1. Get the Fly IPv4 address:
-   ```bash
-   flyctl ips list -a redcell
-   ```
-2. In Cloudflare DNS for `redcells.net`, add:
-   - **A record**: name `@`, content `<Fly IPv4>`, proxy status **DNS-only** (gray cloud) or **Proxied** (orange cloud).
-   - **CNAME record**: name `www`, content `redcell.fly.dev`, proxy status as desired.
-3. With Cloudflare proxy enabled, set:
-   ```bash
-   flyctl secrets set -a redcell REDTEAM__CORS__ALLOWED_ORIGINS='https://redcells.net,https://www.redcells.net'
-   ```
+```bash
+fly secrets set -a redcell REDTEAM__CORS__ALLOWED_ORIGINS='https://redcells.net,https://www.redcells.net'
+```
 
-> **Note:** Rate limiting prefers the `X-Forwarded-For` header and falls back to the direct connection IP. Ensure your reverse proxy sets `X-Forwarded-For` when running behind Cloudflare or another proxy.
+Rate limiting prefers the `X-Forwarded-For` header and falls back to the direct connection IP, so make sure your proxy sets that header.
 
-### Worker mode (optional)
-
-For horizontal scaling, deploy a second Fly app with `REDTEAM__MODE=worker` (same secrets and database) and keep the web app in `REDTEAM__MODE=server`. SQLite supports a single worker replica writing to the database; PostgreSQL support is planned for multi-replica worker queues.
+For horizontal scaling, deploy a second app with `REDTEAM__MODE=worker` using the same secrets and database, and keep the web app in `REDTEAM__MODE=server`.
 
 ## Notes
 
-- The DSPy/MIPROv2 prompt optimizer is not ported; prompts are static in this version.
-- Usage cost estimates are placeholders; update `estimate_cost` with real provider pricing.
-- PostgreSQL support is planned but not yet implemented; production deployments currently use SQLite on a persistent volume.
+- The DSPy/MIPROv2 prompt optimizer from the original prototype is not ported; prompts are static in this version.
+- Usage cost estimates are placeholders. Update `estimate_cost` with real provider pricing.
+
+## Further reading
+
+- `docs/quickstart.md`
+- `docs/api-reference.md`
+- `docs/authentication.md`
+- `docs/failure-modes.md`
+- `docs/runbooks/initial-setup.md`
+- `DEPLOYMENT.md`
+- `awesome-llm-security/README.md`
+
+## License
+
+See the `LICENSE` file in the repository root.
