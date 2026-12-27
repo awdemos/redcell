@@ -1,12 +1,5 @@
 # Redcell
 
-<!-- product-intro-video -->
-<a href="https://github.com/awdemos/redcell/releases/download/intro-video/awdemos-redcell-intro.mp4?v=3"><img src="https://github.com/awdemos/redcell/releases/download/intro-video/awdemos-redcell-preview.gif?v=3" alt="Redcell intro video preview (click for full video with sound)" width="100%"></a>
-
-<p align="center"><a href="https://github.com/awdemos/redcell/releases/download/intro-video/awdemos-redcell-intro.mp4?v=3">Watch or download the intro video with sound (MP4)</a> | <a href="https://github.com/awdemos/redcell/releases/download/intro-video/awdemos-redcell-poster.jpg?v=3">Poster image</a></p>
-<!-- /product-intro-video -->
-
-
 Redcell is a public-beta web service for automated adversarial testing of the language models you own or control. It uses an attack model to generate candidate prompts, a target model to answer them, and a judge model to score the results, then stores the whole run in a database. It is written in Rust with Axum and ships with deployment files for Docker and Fly.io.
 
 ## What it does
