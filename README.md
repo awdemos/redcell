@@ -1,5 +1,7 @@
 # Redcell
 
+[![Sponsor on GitHub](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/awdemos)
+
 Redcell is a public-beta web service for automated adversarial testing of the language models you own or control. It uses an attack model to generate candidate prompts, a target model to answer them, and a judge model to score the results, then stores the whole run in a database. It is written in Rust with Axum and ships with deployment files for Docker and Fly.io.
 
 ## What it does
